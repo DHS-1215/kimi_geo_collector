@@ -6,6 +6,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from app.kimi.checkpoint import KimiCheckpointStore
+from app.kimi.batch_selection import select_batch
 from app.kimi.client import KimiClient
 from app.kimi.exporter import KimiExporter
 from app.kimi.geo_contract import resolve_product
@@ -227,25 +228,6 @@ def main() -> None:
             / product_id
     )
 
-    batch_id, resumed = (
-        KimiCheckpointStore.resolve_batch_id(
-            root_dir=checkpoint_root,
-            new_batch_id=new_batch_id,
-        )
-    )
-
-    print()
-    print("=" * 60)
-    print("任务信息")
-    print("=" * 60)
-    print()
-    print(f"[PRODUCT]  {product_name}")
-    print(f"[ID]       {product_id}")
-    print(f"[CSV]      {csv_path.resolve()}")
-    print(f"[BATCH]    {batch_id}")
-    print(f"[RESUME]   {resumed}")
-    print()
-
     questions = load_questions(
         str(csv_path)
     )
@@ -277,6 +259,28 @@ def main() -> None:
     tasks = build_geo_tasks(
         questions
     )
+
+    # 必须显式选择新建/恢复，禁止由旧 active_batch.json 自动决定。
+    # 先构造当前题库任务，再校验恢复批次与当前题库是否一致。
+    batch_id, resumed = select_batch(
+        root_dir=checkpoint_root,
+        package_root=PACKAGE_ROOT,
+        new_batch_id=new_batch_id,
+        product_name=product_name,
+        tasks=tasks,
+    )
+
+    print()
+    print("=" * 60)
+    print("任务信息")
+    print("=" * 60)
+    print()
+    print(f"[PRODUCT]  {product_name}")
+    print(f"[ID]       {product_id}")
+    print(f"[CSV]      {csv_path.resolve()}")
+    print(f"[BATCH]    {batch_id}")
+    print(f"[RESUME]   {resumed}")
+    print()
 
     print(
         f"[QUESTIONS] {len(questions)}"
